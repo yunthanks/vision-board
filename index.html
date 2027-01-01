@@ -53,6 +53,7 @@ dialog{width:min(520px,100%);max-width:100%;max-height:92dvh;border:0;background
 .tirow{display:flex;gap:22px;align-items:center;margin:0 0 14px}.tirow .ck{flex:none;margin:0}.tirow #titxt{flex:1;min-width:0;font-size:16px;padding:10px 0;border:0;border-bottom:1px solid #8C826E;background:none;border-radius:0}.tirow #titxt:focus{outline:none;border-bottom-color:var(--ink);box-shadow:0 1px 0 var(--ink)}.lets.ti button{height:104px}.lets.ti canvas{width:144px;height:84px}
 .free{margin:2px 0 8px;padding:0 0 0 14px;border-left:2px solid var(--ink);font-size:14px;line-height:1.6;color:var(--sub);word-break:keep-all}.free b{font-weight:500;color:var(--ink)}
 .lets.ti canvas{width:94%;max-width:150px;height:auto}@media(max-width:859px){.free{margin-top:16px}}
+.rd .gp{margin-bottom:12px}
 </style></head><body>
 <header><p class="brand">Vision Board <b>2027</b></p>
 <nav aria-label="단계"><button data-go="1">사진</button><button data-go="2">액자</button><button data-go="3">꾸미기</button><button data-go="4">저장</button></nav></header>
@@ -67,7 +68,7 @@ dialog{width:min(520px,100%);max-width:100%;max-height:92dvh;border:0;background
 <div class="panel"><p class="step">2 / 4</p><h1>액자와 배경</h1><p class="lead">마음에 드는 조합에서 시작해 보세요.</p><div class="opts" id="sets"></div><h2>액자</h2><div class="tabs" id="ftab"></div><div class="opts" id="frames"></div><h2>배경</h2><div class="tabs" id="btab"></div><div class="opts" id="bgs"></div><h2>스티커 분위기</h2><div class="tabs" id="stab"></div><h2>글씨 디자인</h2><div class="tabs" id="ltab"></div></div></section>
 <section id="s3" hidden><div class="scene"><canvas class="obj" id="bd" width="1080" height="1920" tabindex="0" aria-label="비전보드. 사진을 끌어 옮길 수 있습니다."></canvas>
 <div class="rd l"><button id="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-3"/></svg></button><span>되돌리기</span></div>
-<div class="rd r"><button id="mix" aria-label="다시 섞기"><svg viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.700-1 3.600-2.300M13.400 9.300C14.300 8 15.400 7 17 7h3M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/></svg></button><span>다시 섞기</span></div></div>
+<div class="rd r"><button id="tidy" aria-label="자리만 섞기. 꾸민 것은 그대로 두고 서로 가리지 않게 옮깁니다"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="6" height="5" rx="1"/><rect x="14" y="12" width="6" height="8" rx="1"/><rect x="4" y="16" width="7" height="4" rx="1"/></svg></button><span class="gp">자리만 섞기</span><button id="mix" aria-label="전체 섞기"><svg viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.700-1 3.600-2.300M13.400 9.300C14.300 8 15.400 7 17 7h3M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/></svg></button><span>전체 섞기</span></div></div>
 <div class="panel tools"><p class="step">3 / 4</p><h1>꾸미기</h1>
 <p class="free"><b>모두 직접 바꿀 수 있어요.</b> 사진, 글씨, 제목, 스티커를 누르고 끌어 보세요.</p>
 <div class="tabs big" id="ttab"></div>
@@ -408,6 +409,28 @@ function shuffle(all){const L=filled(),n=L.length,keep=all?[]:st.items.filter(i=
   if(x-w/2<f.l||x+w/2>W-f.r||y-h/2<f.t||y+h/2>H-f.b||[...stk,...mine].some(k=>Math.hypot(k.x-x,k.y-y)<(n<13?240:220))||[...out,...keep].some(k=>!k.p&&Math.abs(k.x-x)<(k.w+w)/2&&Math.abs(k.y-y)<(k.h+h)/2))continue;stk.push({id:'s'+(R()*1e9|0),st:a.id,x,y,w,h,r:(R()-.5)*.5,z:5})}
  apart([...keep,...out],mine,f);
  st.items=[...keep.map(k=>({...k,z:(k.z||0)})),...out,...mine.map(k=>({...k,z:6})),...stk].sort((a,b)=>a.z-b.z);sel=null;for(const k of sprites.keys())if(!st.items.some(i=>i.id===k))sprites.delete(k)}
+/* 자리만 섞기: 고른 것은 그대로 두고 서로 가리지 않는 자리를 무작위로 찾는다.
+   글씨와 제목은 거의 가리지 않게, 스티커는 빈틈이나 사진 모서리로. 꽉 차면 전체를 조금 줄인다 */
+const kindOf=i=>i.p?0:i.st?2:1,KW=[[1,2,.55],[2,5,6],[.55,6,2]];
+function units(sc){const U=[],used=new Set();for(const i of st.items){if(i.cap)continue;const u={i,x:i.x,y:i.y,lock:!!i.lock,b:[]},add=(o,dx,dy,k)=>{const c=Math.abs(Math.cos(o.r||0)),s=Math.abs(Math.sin(o.r||0)),z=o.lock?1:k;u.b.push({o,dx,dy,w:(o.w*c+o.h*s)*z,h:(o.w*s+o.h*c)*z,k:kindOf(o)})},k=u.lock?1:sc;add(i,0,0,k);if(i.p){const c=st.items.find(c=>c.cap&&c.slot===i.slot);if(c){used.add(c);if(c.lock)U.push({i:c,x:c.x,y:c.y,lock:true,b:[{o:c,dx:0,dy:0,w:c.w,h:c.h,k:1}]});else{const q=(v,m)=>Math.max(-m,Math.min(m,v)),mx=Math.max(0,(i.w-c.w)/2+i.w*.06);add(c,q((c.x-i.x)*k,mx*k),q((c.y-i.y)*k,i.h*.44*k),k)}}}
+  u.L=Math.min(...u.b.map(b=>b.dx-b.w/2));u.R=Math.max(...u.b.map(b=>b.dx+b.w/2));u.T=Math.min(...u.b.map(b=>b.dy-b.h/2));u.B=Math.max(...u.b.map(b=>b.dy+b.h/2));U.push(u)}return U}
+const lap=(a,ax,ay,b,bx,by,g)=>{const x=(a.w+b.w)/2+g-Math.abs(ax-bx);if(x<=0)return 0;const y=(a.h+b.h)/2+g-Math.abs(ay-by);return y<=0?0:Math.min(x,a.w,b.w)*Math.min(y,a.h,b.h)};
+function pairCost(u,v){let n=0;for(const a of u.b)for(const b of v.b){const ax=u.x+a.dx,ay=u.y+a.dy,bx=v.x+b.dx,by=v.y+b.dy,m=Math.min(a.w*a.h,b.w*b.h),o=lap(a,ax,ay,b,bx,by,10);if(o)n+=KW[a.k][b.k]*(o/m+o/5e4);const w=lap(a,ax,ay,b,bx,by,44);if(w)n+=.05*w/m}return n}
+function solve(U,f,steps){const R=Math.random,F=U.filter(u=>!u.lock),X0=f.l+12,X1=W-f.r-12,Y0=f.t+12,Y1=H-f.b-12,cl=(v,a,b)=>a>b?(a+b)/2:Math.min(b,Math.max(a,v)),put=(u,x,y)=>{u.x=cl(x,X0-u.L,X1-u.R);u.y=cl(y,Y0-u.T,Y1-u.B)},rnd=u=>put(u,X0+R()*(X1-X0),Y0+R()*(Y1-Y0)),
+  edge=u=>{if(!f.oval)return 0;const a=(X1-X0)/2,b=(Y1-Y0)/2;let n=0;for(const[x,y]of[[u.L,u.T],[u.R,u.T],[u.L,u.B],[u.R,u.B]]){const e=Math.hypot((u.x+x-X0-a)/a,(u.y+y-Y0-b)/b);if(e>1)n+=(e-1)*9}return n},
+  cost=u=>{let n=edge(u);for(const v of U)if(v!==u)n+=pairCost(u,v);return n};
+ F.forEach(rnd);if(!F.length)return;
+ for(let s=0;s<steps;s++){const t=s/steps,T=.6*Math.pow(1-t,2)+1e-4,u=F[R()*F.length|0],x=u.x,y=u.y,m=R();
+  if(m<.16&&F.length>1){const v=F[R()*F.length|0];if(v===u)continue;const vx=v.x,vy=v.y,a=cost(u)+cost(v);put(u,vx,vy);put(v,x,y);const d=cost(u)+cost(v)-a;if(d>0&&R()>Math.exp(-d/T)){u.x=x;u.y=y;v.x=vx;v.y=vy}continue}
+  const a=cost(u);if(m<.3)rnd(u);else{const g=30+300*(1-t)*R();put(u,x+(R()-.5)*g,y+(R()-.5)*g)}const d=cost(u)-a;if(d>0&&R()>Math.exp(-d/T)){u.x=x;u.y=y}}}
+/* 실제로 가려진 정도. [글씨가 가려진 가장 큰 비율, 사진끼리 겹친 가장 큰 비율, 합] */
+function covered(U){let t=0,p=0,n=0;for(let i=0;i<U.length;i++)for(let j=i+1;j<U.length;j++)if(!(U[i].lock&&U[j].lock))for(const a of U[i].b)for(const b of U[j].b){const v=lap(a,U[i].x+a.dx,U[i].y+a.dy,b,U[j].x+b.dx,U[j].y+b.dy,0)/Math.min(a.w*a.h,b.w*b.h);if(!v)continue;if(a.k===1||b.k===1)t=Math.max(t,v);else if(a.k+b.k===0)p=Math.max(p,v);n+=v*KW[a.k][b.k]}return[t,p,n]}
+function tidy(){const f=frameBox(st.frame,H),base=new Map(st.items.map(i=>[i,i.tw&&Math.abs(i.tw-i.w)<.5?i.bw:i.w]));for(const[i,w]of base)if(!i.lock){i.h*=w/i.w;i.w=w}
+ let best=null;const area=units(1).reduce((n,u)=>n+u.b.filter(b=>b.k!==2&&(b===u.b[0]||!u.i.p)).reduce((m,b)=>m+b.w*b.h,0),0)/((W-f.l-f.r)*(H-f.t-f.b)*(f.oval?.785:1));
+ for(const s of[1,.95,.9,.85,.8,.75,.7]){if(s>.72&&area*s*s>.88)continue;for(let k=0;k<2;k++){const U=units(s);solve(U,f,Math.min(26000,5000+U.length*520));const c=covered(U),v=c[2]+(1-s)*1.5;if(!best||v<best.v)best={U,v,c,s};if(c[0]<.03&&c[1]<.05)break}if(best.c[0]<.03&&best.c[1]<.05)break}
+ for(const u of best.U){if(u.lock&&!u.b.some(b=>!b.o.lock))continue;for(const b of u.b){const o=b.o;if(o.lock)continue;if(!u.lock||o!==u.i){o.x=u.x+b.dx;o.y=u.y+b.dy}if(!u.lock){const w=base.get(o);o.h*=w*best.s/o.w;o.w=w*best.s;o.bw=w;o.tw=o.w}if(o.st)o.my=1}}
+ return best}
+
 function sync(){const L=filled(),main=st.items.filter(i=>!i.st&&!i.cap&&!i.txt&&!i.ti),same=main.length===L.length&&L.every(s=>{const i=main.find(i=>i.slot===s.id);return i&&!!i.p===!!s.img&&(i.p||LM.has(i.d))});if(!same){shuffle();hist=[];return}
  const next=deck(),f=frameBox(st.frame,H);st.items=st.items.filter(i=>!i.cap||L.some(s=>s.id===i.slot&&s.img&&s.word&&!st.hid[s.id]));for(const s of L){const q=main.find(i=>i.slot===s.id);if(s.img&&s.word&&!st.hid[s.id]&&!st.items.some(i=>i.cap&&i.slot===s.id))st.items.push(caption(q,s,next,f))}
  for(const i of st.items)if(i.d)sizeT(i,i.w);setTitle()}
@@ -452,6 +475,7 @@ bd.onkeydown=e=>{if(!sel||sel.lock)return;const d={ArrowLeft:[-8,0],ArrowRight:[
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{if(!sel)return;if(b.dataset.t==='swap'){const k=st.slots.findIndex(s=>s.id===sel.slot);sel=null;await go(1);document.querySelectorAll('.cell')[k]?.click();return}snap();const t=b.dataset.t,nx=(l,v)=>l[(l.findIndex(a=>a[0]===v)+1)%l.length][0];if(t==='style')sel.style=nx(PS,sel.style);if(t==='att')sel.att=nx(AT,sel.att);if(t==='word'){const q=sel;st.hid[q.slot]=!st.hid[q.slot];sync();sel=st.items.find(i=>i.id===q.id)}if(t==='lock')sel.lock=!sel.lock;if(t==='del'){if(sel.cap)st.hid[sel.slot]=true;if(sel.ti)st.ti.on=false;st.items=st.items.filter(i=>i!==sel);sprites.delete(sel.id);sel=null;save();return panel()}if(t==='big'||t==='small')size(sel,sel.w*(t==='big'?1.12:.89),{...sel});if(t==='up'||t==='down'){st.items=st.items.filter(i=>i!==sel);st.items[t==='up'?'push':'unshift'](sel)}save();panel()});
 {const m=$('#many');for(const t of['dragover','dragleave','drop'])$('#s1').addEventListener(t,e=>{e.preventDefault();m.classList.toggle('over',t==='dragover');if(t==='drop'&&e.dataTransfer.files.length)addMany([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')))})}
 $('#fin').onclick=()=>{sel=null;panel()};
+$('#tidy').onclick=()=>{snap();tidy();save();panel()};
 $('#mix').onclick=()=>{snap();shuffle();save();panel()};$('#undo').onclick=()=>{if(!hist.length)return;const k=sel?.id;[st.items,st.ld,st.hid,st.ti]=JSON.parse(hist.pop());sprites.delete('title');sel=st.items.find(i=>i.id===k)||null;save();panel()};
 
 /* ── 액자·배경 고르기 ── */
